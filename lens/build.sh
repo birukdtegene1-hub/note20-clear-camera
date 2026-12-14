@@ -21,6 +21,6 @@ fi
 "$b/apksigner" sign --ks camera-local.p12 --ks-pass file:camera-local.pass --out "$out/ClearCamera.apk" "$out/aligned.apk"
 "$b/apksigner" verify --verbose "$out/ClearCamera.apk"
 "$b/zipalign" -c 4 "$out/ClearCamera.apk"
-cp "$out/ClearCamera.apk" ../ClearCamera-v6.apk
-(cd .. && sha256sum ClearCamera-v6.apk > ClearCamera-v6.sha256)
-"$b/aapt2" dump permissions ../ClearCamera-v6.apk
+cp "$out/ClearCamera.apk" ../ClearCamera-v7.apk
+(cd .. && sha256sum ClearCamera-v7.apk > ClearCamera-v7.sha256)
+"$b/aapt2" dump permissions ../ClearCamera-v7.apk

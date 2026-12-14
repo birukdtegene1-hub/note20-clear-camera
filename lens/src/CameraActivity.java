@@ -44,6 +44,7 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
     int countdownLeft=0, burstCount=0;
     boolean visible, movie, recording, recPaused, busy, mic, ready, moreOpen;
     boolean aeAfLocked=false, burstActive=false, rawFallback=false, wasLevel=false;
+    boolean slowForce720=false, slowUseUltra=false;
     boolean draggingEv=false;
     float zoom=1, maxZoom=1;
     float focusNx=0.5f, focusNy=0.5f, lastFaceX=0.5f, lastFaceY=0.5f;
@@ -662,7 +663,9 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
     }
     @Override public void onSurfaceTextureAvailable(SurfaceTexture s,int w,int h){reopen();}
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s){closeCamera();return true;}
-    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture s,int w,int h){}
+    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture s,int w,int h){
+        if(previewSize!=null)s.setDefaultBufferSize(previewSize.getWidth(),previewSize.getHeight());
+    }
     @Override public void onSurfaceTextureUpdated(SurfaceTexture s){}
 
     void choose(String id,float crop){
@@ -674,6 +677,7 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
     void select(Mode m){
         if(busy||recording||pano.isActive()||countdownLeft>0)return;
         mode=m;movie=m.video;studio.reset();zoom=1;aeAfLocked=false;rawFallback=false;
+        slowForce720=(m==Mode.SLOW8);slowUseUltra=false;
         if(flashMode==FLASH_ON&&movie)flashMode=FLASH_AUTO;
         if(m.mainOnly()||(m==Mode.PANORAMA&&SELFIE.equals(lens)))lens=MAIN;
         reopen();
@@ -757,7 +761,15 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
                     d.close();if(generation==serial)fail("Disconnected. Wait a few seconds, then retry.");
                 }
                 @Override public void onError(CameraDevice d,int error){
-                    d.close();if(generation==serial)fail("Camera error "+error+". Close other camera apps and retry.");
+                    d.close();
+                    if(generation!=serial)return;
+                    if(mode.slow()&&!slowForce720){
+                        slowForce720=true;reopen();return;
+                    }
+                    if(mode.slow()&&!slowUseUltra){
+                        slowUseUltra=true;lens=ULTRA;reopen();return;
+                    }
+                    fail("Camera error "+error+". Close other camera apps and retry.");
                 }
             },ui);
         }catch(Exception e){fail("Unable to open this lens. Try 1×.");}
@@ -780,8 +792,9 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
                 movieSize=pick(streams.getOutputSizes(MediaRecorder.class),targetW,16.0/9);
                 if(mode.slow()){
                     movieSize=null;
-                    android.util.Range<Integer> fixed=new android.util.Range<>(mode.fps(),mode.fps());
-                    for(int prefW:new int[]{1920,1280}){
+                    Range<Integer> fixed=new Range<>(mode.fps(),mode.fps());
+                    int[] prefWidths=slowForce720?new int[]{1280}:new int[]{1920,1280};
+                    for(int prefW:prefWidths){
                         int prefH=prefW==1920?1080:720;
                         for(Size sz:streams.getHighSpeedVideoSizes()){
                             if(sz.getWidth()==prefW&&sz.getHeight()==prefH&&Arrays.asList(streams.getHighSpeedVideoFpsRangesFor(sz)).contains(fixed)){
@@ -896,6 +909,17 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
             }
             @Override public void onConfigureFailed(CameraCaptureSession s){
                 if(gen!=serial)return;
+                if(mode.slow()&&!slowForce720){
+                    slowForce720=true;
+                    reopen();
+                    return;
+                }
+                if(mode.slow()&&!slowUseUltra){
+                    slowUseUltra=true;
+                    lens=ULTRA;
+                    reopen();
+                    return;
+                }
                 if(rawReader!=null&&!rawFallback){
                     rawFallback=true;
                     reopen();
@@ -904,13 +928,21 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
                 fail("Stream configuration unavailable");
             }
         };
-        if(mode.slow()&&startVideo)camera.createConstrainedHighSpeedCaptureSession(outputs,callback,ui);
-        else camera.createCaptureSession(outputs,callback,ui);
+        if(mode.slow()&&startVideo){
+            List<OutputConfiguration> cfgs=new ArrayList<>();
+            for(Surface s:outputs)cfgs.add(new OutputConfiguration(s));
+            SessionConfiguration sc=new SessionConfiguration(
+                    SessionConfiguration.SESSION_HIGH_SPEED,cfgs,getMainExecutor(),callback);
+            CaptureRequest.Builder sp=camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+            sp.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,new Range<>(mode.fps(),mode.fps()));
+            sc.setSessionParameters(sp.build());
+            camera.createCaptureSession(sc);
+        }else camera.createCaptureSession(outputs,callback,ui);
     }
 
     final CameraCaptureSession.CaptureCallback previewCb=new CameraCaptureSession.CaptureCallback(){
         @Override public void onCaptureCompleted(CameraCaptureSession s,CaptureRequest req,TotalCaptureResult res){
-            if(!ready||info==null)return;
+            if(!ready||info==null||mode.slow())return;
             if(prefs.faceDetect){
                 Face[] raw=res.get(CaptureResult.STATISTICS_FACES);
                 Rect active=info.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
@@ -950,6 +982,21 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
     }
 
     void controls(CaptureRequest.Builder b){
+        if(mode.slow()){
+            b.set(CaptureRequest.CONTROL_AE_MODE,CaptureRequest.CONTROL_AE_MODE_ON);
+            b.set(CaptureRequest.FLASH_MODE,CaptureRequest.FLASH_MODE_OFF);
+            b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,new Range<>(mode.fps(),mode.fps()));
+            int[] supported=info.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+            if(Studio.supports(supported,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)){
+                b.set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            }
+            Rect a=info.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+            if(a!=null){
+                activeCrop=a;
+                b.set(CaptureRequest.SCALER_CROP_REGION,a);
+            }
+            return;
+        }
         int focus=movie?CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO:CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE;
         int[] supported=info.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
         if(supported!=null)for(int f:supported)if(f==focus)b.set(CaptureRequest.CONTROL_AF_MODE,f);
@@ -1385,6 +1432,10 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
     void beginMovie(int generation)throws Exception{
         ready=false;
         session.stopRepeating();session.close();session=null;
+        if(display!=null){display.release();display=null;}
+        SurfaceTexture st=texture.getSurfaceTexture();
+        st.setDefaultBufferSize(movieSize.getWidth(),movieSize.getHeight());
+        display=new Surface(st);
         recorder=new MediaRecorder(this);
         boolean soundOn=mode.sound()&&mic&&granted(Manifest.permission.RECORD_AUDIO);
         if(soundOn)recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
@@ -1409,6 +1460,7 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
         openSession(generation,Arrays.asList(display,recorder.getSurface()),true);
     }
     void finishMovie(){
+        boolean hadFrames=recording&&(SystemClock.elapsedRealtime()-started)>350;
         recording=false;recPaused=false;
         ui.removeCallbacks(tick);
         try{if(session!=null)session.stopRepeating();}catch(Exception ignored){}
@@ -1416,7 +1468,7 @@ public final class CameraActivity extends Activity implements TextureView.Surfac
             recorder.stop();
             publish(filmUri,true,false);
         }catch(Exception e){
-            Toast.makeText(this,"Video could not be saved",Toast.LENGTH_LONG).show();
+            if(hadFrames)Toast.makeText(this,"Video could not be saved",Toast.LENGTH_LONG).show();
         }
         filmUri=null;
     }
