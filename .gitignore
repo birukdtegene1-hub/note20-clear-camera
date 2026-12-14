@@ -1,0 +1,11 @@
+*.apk
+*.sha256
+*.p12
+*.pass
+*.txt
+*.class
+*.dex
+lens/out.*/
+.agents/
+version1/
+__pycache__/
