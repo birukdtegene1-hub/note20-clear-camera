@@ -1,7 +1,45 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
- <path android:fillColor="#96F0D6" android:pathData="M33,35 L41,35 L45,29 L63,29 L67,35 L75,35 Q83,35 83,43 L83,69 Q83,77 75,77 L33,77 Q25,77 25,69 L25,43 Q25,35 33,35 Z"/>
- <path android:fillColor="#082623" android:pathData="M54,39 a17,17 0,1 0,0 34 a17,17 0,1 0,0 -34 M73,40 a3,3 0,1 0,0 6 a3,3 0,1 0,0 -6"/>
- <path android:fillColor="#68CEBB" android:pathData="M54,45 a11,11 0,1 0,0 22 a11,11 0,1 0,0 -22"/>
- <path android:fillColor="#092521" android:pathData="M54,49 a7,7 0,1 0,0 14 a7,7 0,1 0,0 -14"/>
- <path android:fillColor="#FFFFFF" android:pathData="M58,47 a4,4 0,1 0,0 8 a4,4 0,1 0,0 -8"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Camera body -->
+    <path
+        android:fillColor="#FFF4F5F7"
+        android:pathData="M31,37 L40,37 L43.5,31 Q45,28.5 48,28.5 L60,28.5 Q63,28.5 64.5,31 L68,37 L77,37 Q84,37 84,44 L84,71 Q84,78 77,78 L31,78 Q24,78 24,71 L24,44 Q24,37 31,37 Z" />
+    <!-- Top viewfinder/flash bar detail -->
+    <path
+        android:fillColor="#FF1C2029"
+        android:pathData="M71.5,41.5 A2.8,2.8 0 1,0 71.5,47.1 A2.8,2.8 0 1,0 71.5,41.5 Z" />
+    <!-- Red shutter indicator dot -->
+    <path
+        android:fillColor="#FFFF3B30"
+        android:pathData="M33.5,42.5 A2.2,2.2 0 1,0 33.5,46.9 A2.2,2.2 0 1,0 33.5,42.5 Z" />
+    <!-- Outer metallic lens bezel -->
+    <path
+        android:fillColor="#FF202632"
+        android:pathData="M54,41 A16.5,16.5 0 1,0 54,74 A16.5,16.5 0 1,0 54,41 Z" />
+    <!-- Inner lens ring -->
+    <path
+        android:fillColor="#FF334155"
+        android:pathData="M54,44.5 A13,13 0 1,0 54,70.5 A13,13 0 1,0 54,44.5 Z" />
+    <!-- Coated optical glass element -->
+    <path
+        android:fillColor="#FF0F172A"
+        android:pathData="M54,47.5 A10,10 0 1,0 54,67.5 A10,10 0 1,0 54,47.5 Z" />
+    <!-- Inner blue aperture reflection -->
+    <path
+        android:fillColor="#FF2563EB"
+        android:pathData="M54,50.5 A7,7 0 1,0 54,64.5 A7,7 0 1,0 54,50.5 Z" />
+    <!-- Aperture pupil -->
+    <path
+        android:fillColor="#FF090D16"
+        android:pathData="M54,53.2 A4.3,4.3 0 1,0 54,61.8 A4.3,4.3 0 1,0 54,53.2 Z" />
+    <!-- Specular highlights -->
+    <path
+        android:fillColor="#CCFFFFFF"
+        android:pathData="M58.5,51.5 A2.4,2.4 0 1,0 58.5,56.3 A2.4,2.4 0 1,0 58.5,51.5 Z" />
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M49.5,61.5 A1.2,1.2 0 1,0 49.5,63.9 A1.2,1.2 0 1,0 49.5,61.5 Z" />
 </vector>

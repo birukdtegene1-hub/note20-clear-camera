@@ -8,9 +8,10 @@ import android.widget.*;
 import java.util.*;
 
 /**
- * Live Pro control dock matching the attached reference screens:
- * - Bottom row of 6 circular parameter pills: Reset, ISO, Shutter, EV, Focus, WB
- * - Top expandable tick-mark ruler bar with active parameter badge (e.g. FOCUS: 0.50)
+ * Live Pro control dock matching the reference screens:
+ * - Bottom row of 7 circular parameter pills: Reset, ISO, Shutter, EV, Focus, WB, Metering
+ * - Live telemetry readouts when in Auto mode (e.g. A 400, A 1/60s)
+ * - Top expandable tick-mark ruler bar with active parameter badge
  */
 final class ProDeck extends LinearLayout {
     interface Listener {
@@ -19,24 +20,28 @@ final class ProDeck extends LinearLayout {
 
     private static final int PARAM_NONE = -1, PARAM_ISO = 0, PARAM_SHUTTER = 1, PARAM_EV = 2, PARAM_FOCUS = 3, PARAM_WB = 4;
     private static final int[] ISO_VALS = {50, 100, 200, 400, 800, 1600, 3200};
-    private static final int[] SHUTTER_DENOMS = {4000, 2000, 1000, 500, 250, 125, 60, 30, 15, 8};
+    private static final int[] SHUTTER_DENOMS = {4000, 2000, 1000, 500, 250, 125, 60, 30, 15, 8, 4, 2, 1};
     private static final int[] WB_MODES = {1, 2, 3, 5, 6, 8};
     private static final String[] WB_LABELS = {"Auto", "3200K", "4000K", "5500K", "6500K", "7500K"};
 
     private final Studio studio;
+    private final Prefs prefs;
     private final Listener listener;
     private final TextView badge;
     private final TickRuler ruler;
     private final LinearLayout rulerWrap;
-    private final FrameLayout[] circles = new FrameLayout[6];
-    private final TextView[] values = new TextView[6];
+    private final FrameLayout[] circles = new FrameLayout[7];
+    private final TextView[] values = new TextView[7];
 
     private int activeParam = PARAM_NONE;
     private boolean movieMode = false;
+    private int liveIso = 0;
+    private long liveExpNs = 0;
 
-    ProDeck(Context context, Studio studio, Listener listener) {
+    ProDeck(Context context, Studio studio, Prefs prefs, Listener listener) {
         super(context);
         this.studio = studio;
+        this.prefs = prefs;
         this.listener = listener;
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_HORIZONTAL);
@@ -70,12 +75,12 @@ final class ProDeck extends LinearLayout {
         row.setOrientation(HORIZONTAL);
         row.setGravity(Gravity.CENTER);
         row.setBackgroundColor(0x66000000);
-        row.setPadding(Math.round(6 * d), Math.round(8 * d), Math.round(6 * d), Math.round(6 * d));
+        row.setPadding(Math.round(4 * d), Math.round(8 * d), Math.round(4 * d), Math.round(6 * d));
 
-        String[] names = {"Reset", "ISO", "1/s", "EV", "AF", "WB"};
-        int[] icons = {R.drawable.ic_reset, 0, 0, 0, R.drawable.ic_focus_box, 0};
+        String[] names = {"Reset", "ISO", "1/s", "EV", "AF", "WB", "AE"};
+        int[] icons = {R.drawable.ic_reset, 0, 0, 0, R.drawable.ic_focus_box, 0, 0};
 
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {
             final int slot = i;
             LinearLayout col = new LinearLayout(context);
             col.setOrientation(VERTICAL);
@@ -90,20 +95,20 @@ final class ProDeck extends LinearLayout {
                 ImageView iv = new ImageView(context);
                 iv.setImageResource(icons[i]);
                 iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-                circle.addView(iv, new FrameLayout.LayoutParams(Math.round(20 * d), Math.round(20 * d), Gravity.CENTER));
+                circle.addView(iv, new FrameLayout.LayoutParams(Math.round(18 * d), Math.round(18 * d), Gravity.CENTER));
             } else {
                 TextView cap = new TextView(context);
                 cap.setText(names[i]);
-                cap.setTextSize(10.5f);
+                cap.setTextSize(10f);
                 cap.setTypeface(Typeface.DEFAULT_BOLD);
                 cap.setTextColor(Color.WHITE);
                 cap.setGravity(Gravity.CENTER);
                 circle.addView(cap, new FrameLayout.LayoutParams(-1, -1));
             }
-            col.addView(circle, new LinearLayout.LayoutParams(Math.round(40 * d), Math.round(40 * d)));
+            col.addView(circle, new LinearLayout.LayoutParams(Math.round(36 * d), Math.round(36 * d)));
 
             TextView val = new TextView(context);
-            val.setTextSize(10f);
+            val.setTextSize(9.5f);
             val.setTextColor(0xFFDADAE0);
             val.setGravity(Gravity.CENTER);
             val.setSingleLine(true);
@@ -136,6 +141,13 @@ final class ProDeck extends LinearLayout {
             listener.onProChanged();
             return;
         }
+        if (slot == 6) {
+            prefs.metering = (prefs.metering + 1) % Prefs.METERING_LABELS.length;
+            prefs.save();
+            refresh(movieMode);
+            listener.onProChanged();
+            return;
+        }
         int param = slot - 1;
         if (activeParam == param) {
             activeParam = PARAM_NONE;
@@ -147,20 +159,37 @@ final class ProDeck extends LinearLayout {
         refresh(movieMode);
     }
 
+    void updateTelemetry(int iso, long expNs) {
+        if (iso <= 0 && expNs <= 0) return;
+        this.liveIso = iso;
+        this.liveExpNs = expNs;
+        if (!studio.manual) {
+            values[1].setText(iso > 0 ? ("A " + iso) : "Auto");
+            values[2].setText(expNs > 0 ? ("A " + formatExp(expNs)) : "Auto");
+        }
+    }
+
+    private static String formatExp(long ns) {
+        if (ns >= 500_000_000L) return String.format(Locale.US, "%.1fs", ns / 1e9);
+        int denom = Math.max(1, (int) Math.round(1_000_000_000.0 / ns));
+        return "1/" + denom + "s";
+    }
+
     void refresh(boolean movie) {
         this.movieMode = movie;
         float d = getResources().getDisplayMetrics().density;
         values[0].setText("Reset");
-        values[1].setText(studio.manual ? String.valueOf(studio.iso) : "Auto");
-        values[2].setText(studio.manual ? ("1/" + studio.shutter + "s") : "Auto");
+        values[1].setText(studio.manual ? String.valueOf(studio.iso) : (liveIso > 0 ? ("A " + liveIso) : "Auto"));
+        values[2].setText(studio.manual ? ("1/" + studio.shutter + "s") : (liveExpNs > 0 ? ("A " + formatExp(liveExpNs)) : "Auto"));
         values[3].setText(String.format(Locale.US, "%+.1f", studio.ev / 10f));
         values[4].setText(studio.focus < 0 ? "Auto" : (studio.focus == 0 ? "∞" : String.format(Locale.US, "%.2f", studio.focus)));
         int wbIdx = 0;
         for (int i = 0; i < WB_MODES.length; i++) if (WB_MODES[i] == studio.wb) wbIdx = i;
         values[5].setText(WB_LABELS[wbIdx]);
+        values[6].setText(Prefs.METERING_LABELS[prefs.metering]);
 
-        for (int i = 0; i < 6; i++) {
-            boolean active = (i - 1) == activeParam;
+        for (int i = 0; i < 7; i++) {
+            boolean active = (i >= 1 && i <= 5) && (i - 1) == activeParam;
             circles[i].setBackground(circleBg(active, d));
             values[i].setTextColor(active ? 0xFF4CD4F0 : 0xFFDADAE0);
         }

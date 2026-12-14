@@ -2,12 +2,13 @@ from pathlib import Path
 import re, subprocess
 
 sdk = Path.home() / '.local/share/android-sdk/build-tools/35.0.0'
-apk = 'ClearCamera-v5.apk'
+apk = 'ClearCamera-v6.apk'
 pkg = 'local.phoenix.clearcamera'
 
 data = subprocess.check_output([sdk / 'aapt2', 'dump', 'badging', apk], text=True)
 assert f"package: name='{pkg}'" in data
-assert "versionCode='5'" in data
+assert "versionCode='6'" in data
+assert "application-label:'Camera'" in data
 assert set(re.findall(r"uses-permission: name='(.*?)'", data)) == {
     'android.permission.CAMERA',
     'android.permission.RECORD_AUDIO',
@@ -18,7 +19,7 @@ src = Path('lens/src/CameraActivity.java').read_text()
 assert src.count('manager.openCamera(') == 1 and 'manager.openCamera(lens,' in src
 assert 'MAIN="0", ULTRA="2", SELFIE="1"' in src and '!Arrays.asList(MAIN,ULTRA,SELFIE).contains(lens)' in src
 assert not re.search(r'"(20|21|52)"|\.delete\(|\.exec\(', src)
-print("PASS: APK identity, version 5, launcher, permissions and camera allowlist")
+print("PASS: APK identity (Camera), version 6, launcher, permissions and camera allowlist")
 
 usb_log = Path.home() / '.agent/out/note20-camera-usb2.log'
 if usb_log.exists():

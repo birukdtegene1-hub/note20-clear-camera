@@ -4,11 +4,12 @@ import android.animation.ArgbEvaluator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
+import android.view.MotionEvent;
 import android.view.View;
 
 /**
  * Animated shutter button: smooth crossfade and circle-to-square morphing
- * between Photo, Video standby, and Recording states.
+ * between Photo, Video standby, and Recording states, with hold-release callback for burst shots.
  */
 final class ShutterButton extends View {
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -17,9 +18,10 @@ final class ShutterButton extends View {
 
     private boolean movie;
     private boolean recording;
-    private float movieMorph = 0f;   // 0=white photo, 1=red video
-    private float recordMorph = 0f;  // 0=circle, 1=rounded square
+    private float movieMorph = 0f;
+    private float recordMorph = 0f;
     private ValueAnimator movieAnim, recordAnim;
+    private Runnable onRelease;
 
     ShutterButton(Context context) {
         super(context);
@@ -30,8 +32,9 @@ final class ShutterButton extends View {
         fillPaint.setStyle(Paint.Style.FILL);
         setClickable(true);
         setFocusable(true);
-        Anim.springPress(this);
     }
+
+    void setOnRelease(Runnable r) { this.onRelease = r; }
 
     void setMode(boolean movie, boolean recording) {
         if (this.movie != movie) {
@@ -50,6 +53,18 @@ final class ShutterButton extends View {
                 invalidate();
             });
         }
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            animate().scaleX(0.90f).scaleY(0.90f).setDuration(90).setInterpolator(Anim.DECEL).start();
+        } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+            animate().scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(Anim.SPRING).start();
+            if (onRelease != null) onRelease.run();
+        }
+        return super.onTouchEvent(e);
     }
 
     @Override

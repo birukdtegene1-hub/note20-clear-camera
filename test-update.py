@@ -18,11 +18,11 @@ case "$*" in
   '-d get-serialno') echo fake;;
   '-s fake shell pm list packages --user 0 --show-versioncode local.phoenix.clearcamera')
     case "$TEST" in
-      wrong) echo 'package:local.phoenix.clearcamera versionCode:6';;
+      wrong) echo 'package:local.phoenix.clearcamera versionCode:7';;
       denied) exit 1;;
-      *) if [[ -e "$HOME/changed" || "$TEST" == latest ]]; then v=5; elif [[ "$TEST" == from4 ]]; then v=4; elif [[ "$TEST" == from3 ]]; then v=3; elif [[ "$TEST" == from2 ]]; then v=2; else v=1; fi; echo "package:local.phoenix.clearcamera versionCode:$v";;
+      *) if [[ -e "$HOME/changed" || "$TEST" == latest ]]; then v=6; elif [[ "$TEST" == from5 ]]; then v=5; elif [[ "$TEST" == from4 ]]; then v=4; elif [[ "$TEST" == from3 ]]; then v=3; elif [[ "$TEST" == from2 ]]; then v=2; else v=1; fi; echo "package:local.phoenix.clearcamera versionCode:$v";;
     esac;;
-  '-s fake install -r --user 0 ClearCamera-v5.apk') touch "$HOME/changed"; echo Success;;
+  '-s fake install -r --user 0 ClearCamera-v6.apk') touch "$HOME/changed"; echo Success;;
   '-s fake shell am start -n local.phoenix.clearcamera/.CameraActivity') echo Started;;
   '-s fake shell dumpsys activity activities') echo 'topResumedActivity=ActivityRecord{addr u0 local.phoenix.clearcamera/.CameraActivity t66}';;
   *) echo "Unexpected command $*" >&2; exit 55;;
@@ -39,6 +39,7 @@ esac
         ('from2', 'UPDATE', 0),
         ('from3', 'UPDATE', 0),
         ('from4', 'UPDATE', 0),
+        ('from5', 'UPDATE', 0),
     ]:
         log = home / 'calls'
         log.write_text('')
@@ -50,9 +51,9 @@ esac
             capture_output=True,
             env=dict(os.environ, HOME=tmp, TEST=case),
         )
-        assert r.returncode == code and (' install ' in log.read_text()) == (case in ['upgrade', 'from2', 'from3', 'from4']), (
+        assert r.returncode == code and (' install ' in log.read_text()) == (case in ['upgrade', 'from2', 'from3', 'from4', 'from5']), (
             case, log.read_text(), r.stdout, r.stderr
         )
-        if case in ['upgrade', 'from2', 'from3', 'from4', 'latest']:
+        if case in ['upgrade', 'from2', 'from3', 'from4', 'from5', 'latest']:
             assert 'in the foreground' in r.stdout, (r.stdout, r.stderr, log.read_text())
         print('PASS, simulated ADB:', case)

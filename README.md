@@ -1,8 +1,8 @@
-# Clear Camera (`note20-clear-camera`)
+# Camera (`note20-clear-camera`)
 
-A lightweight, dependency-free Camera2 app built specifically to bypass a hardware/HAL crash on the **Samsung Galaxy Note20 Ultra (`SM-N986N`)** when the `5×` periscope telephoto module (`S5K3M5`, camera ID `52`) fails in `vendor.samsung.hardware.camera.provider@4.0-service_64` (`CSLAcquireDeviceHW` / `SIGABRT`) and breaks the stock Samsung Camera app on logical rear ID `20`.
+A lightweight, dependency-free Camera2 app (**Camera**, package `local.phoenix.clearcamera`) built specifically to bypass a hardware/HAL crash on the **Samsung Galaxy Note20 Ultra (`SM-N986N`)** when the `5×` periscope telephoto module (`S5K3M5`, camera ID `52`) fails in `vendor.samsung.hardware.camera.provider@4.0-service_64` (`CSLAcquireDeviceHW` / `SIGABRT`) and breaks the stock Samsung Camera app on logical rear ID `20`.
 
-**Clear Camera** leaves firmware, bootloader, Knox, user data, and the stock Samsung Camera untouched, and strictly restricts `CameraManager.openCamera` to the healthy physical sensors:
+**Camera** leaves firmware, bootloader, Knox, user data, and the stock Samsung Camera untouched, and strictly restricts `CameraManager.openCamera` to the healthy physical sensors:
 - **`0` — Main wide (`1×`, plus `1×–8×` smooth digital zoom)**
 - **`2` — Ultrawide (`0.5×`)**
 - **`1` — Front selfie**
@@ -11,19 +11,24 @@ Logical IDs `20` / `21` and failing telephoto `52` are never enumerated or opene
 
 ## Features
 
-- **Modern Animated Camera UI:** Spring button feedback, animated `ShutterButton` morphing (Photo ↔ Video ↔ Recording), and a sliding white-pill mode carousel (`NIGHT | VIDEO | PHOTO | PORTRAIT | MORE`) that transitions into a `[ <MODE> ✕ ]` pill in sub-modes.
-- **3-Column `MORE` Mode Grid:** Translucent full-viewfinder overlay (`PRO`, `PANO`, `FOOD`, `MOVIE`, `SLO-MO`, `TIME-LAPSE`, `NIGHT`, `SLO-MO 8×`, `HIGHLIGHTS`, `SPORTS`, `MONO`, plus quick launcher for Samsung `EXPERT RAW` if installed).
-- **Continuous Bidirectional Panorama:** One-tap start/stop with `CONTROL_AE_LOCK` + `CONTROL_AWB_LOCK`, `SensorManager` gyroscope + gradient optical shift tracking (`Stitch.trackShift` / `Stitch.refineOffset`), live mini stitched strip HUD, vertical horizon guidance, and optical-center feathered `LinearGradient` stitching (`PanoramaSession`).
-- **Live Pro Deck & Ruler:** 6 circular live controls (`Reset`, `ISO`, `1/s`, `EV`, `AF`, `WB`) with an expandable cyan tick-mark slider and a live 16-bin luminance histogram overlay.
-- **Expandable Zoom Ruler & Tap-to-Focus:** Floating `0.5× | 1× | 2× | 5× | ⊕` pills with smooth `ValueAnimator` zoom transitions, continuous `0.5×–8.0×` tick-mark scrubber, pinch-to-zoom, 3×3 rule-of-thirds grid toggle, and animated tap-to-focus/meter reticle.
-- **Photo & Video Modes:** `HDR AUTO`/`OFF`, Flash (`Auto`/`On`/`Off`), `4K UHD` (`3840×2160` on rear `0`/`2`) / `1080p` video, `120 fps` / `240 fps` slow motion, time lapse, highlights, portrait, food, night, monochrome, and sports. Media saves directly to `DCIM/ClearCamera` via `MediaStore`.
+- **Camera Icon & Modern Animated UI:** Adaptive vector Camera launcher icon (`Camera`), spring button feedback, animated `ShutterButton` morphing (Photo ↔ Video ↔ Recording), swipe-up/down viewfinder flip, and sliding white-pill mode strip (`NIGHT | VIDEO | PHOTO | PORTRAIT | MORE`) plus `[ <MODE> ✕ ]` pill in sub-modes.
+- **Full Stock Feature Parity (on healthy lenses):**
+  - **Aspect Ratios & Video Quality:** `3:4`, `9:16`, `1:1`, `Full` photo ratios; `4K UHD` (`3840×2160`) / `FHD` (`1080p`) video; optional **HEVC (H.265)** encoding; **OIS + Video EIS stabilization**; `120 fps` / `240 fps` Slow Motion (1080p/720p); Time Lapse & Highlights.
+  - **Pro Mode + DNG RAW:** 7 live circular controls (`Reset`, `ISO`, `1/s`, `EV`, `AF`, `WB`, `AE Metering` — Matrix/Center/Spot) with live `Auto` ISO/shutter telemetry, expandable tick-mark slider, 16-bin live histogram, and optional **DNG RAW + JPEG** dual capture (`DngCreator`).
+  - **Tap-to-Focus, EV Drag & AE/AF Lock:** Tap to focus/meter with an on-screen vertical brightness (`EV`) slider; long-press to toggle `AE/AF LOCK`.
+  - **Burst Shots, Self-Timer & Floating Shutter:** Hold shutter in `PHOTO` for rapid burst capture (`BURST N`); `2s` / `5s` / `10s` self-timer countdown with rear torch cue; movable **Floating Shutter** button anywhere on screen.
+  - **Video Pause & Snapshot:** Pause/resume mid-recording (`MediaRecorder.pause/resume`) and snap still photos while recording.
+  - **Face Detection, Level & Portrait Bokeh:** Live hardware `STATISTICS_FACES` boxes, face-aware Portrait blur center, horizon & overhead flat-lay spirit level, `Save selfies as previewed`, optional `Galaxy Note20 Ultra` timestamp watermark, shutter sounds (`MediaActionSound`), haptics, and configurable Volume-key actions.
+  - **Continuous Bidirectional Panorama:** One-tap start/stop with locked AE/AWB, gyroscope + optical tracking (`Stitch.trackShift`), live mini stitched strip HUD, and feathered optical-center blending (`PanoramaSession`).
+  - **3-Column `MORE` Mode Grid:** Translucent dark-glass overlay for `PRO`, `PANO`, `FOOD`, `MOVIE`, `SLO-MO`, `TIME-LAPSE`, `NIGHT`, `SLO-MO 8×`, `HIGHLIGHTS`, `SPORTS`, `MONO`, and `EXPERT RAW` (if installed).
+- Media saves directly to `DCIM/Camera` via `MediaStore`.
 
 ## Build & Verification
 
 Requires Android SDK build-tools `35.0.0`, platform `android-35` (`$HOME/.local/share/android-sdk`), and JDK 17+.
 
 ```bash
-# Build and sign ClearCamera-v5.apk (generates a local debug/release keystore if absent)
+# Build and sign ClearCamera-v6.apk (generates a local keystore if absent)
 bash lens/build.sh
 
 # Verify APK metadata, permissions, camera ID allowlist, and scripts

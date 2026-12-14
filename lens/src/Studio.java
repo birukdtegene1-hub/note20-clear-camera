@@ -38,10 +38,11 @@ final class Studio {
     void apply(CaptureRequest.Builder b) {
         Mode m = c.mode;
         CameraCharacteristics info = c.info;
+        Prefs p = c.prefs;
         if (m.slow()) return;
         int scene = m == Mode.NIGHT ? CaptureRequest.CONTROL_SCENE_MODE_NIGHT
                 : m == Mode.SPORTS ? CaptureRequest.CONTROL_SCENE_MODE_SPORTS
-                : (c.hdr && !m.pro() && !c.movie) ? CaptureRequest.CONTROL_SCENE_MODE_HDR : -1;
+                : (p.hdr && !m.pro() && !c.movie) ? CaptureRequest.CONTROL_SCENE_MODE_HDR : -1;
         if (scene > 0 && supports(info.get(CONTROL_AVAILABLE_SCENE_MODES), scene)) {
             b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_USE_SCENE_MODE);
             b.set(CaptureRequest.CONTROL_SCENE_MODE, scene);
@@ -54,9 +55,10 @@ final class Studio {
         if (m == Mode.NIGHT && supports(info.get(NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES),
                 CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY))
             b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY);
-        if (m == Mode.NIGHT || m.pro()) {
-            Range<Integer> range = info.get(CONTROL_AE_COMPENSATION_RANGE);
-            if (range != null) b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, range.clamp(m == Mode.NIGHT ? 5 : ev));
+        Range<Integer> range = info.get(CONTROL_AE_COMPENSATION_RANGE);
+        if (range != null) {
+            int targetEv = m == Mode.NIGHT ? 5 : ev;
+            b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, range.clamp(targetEv));
         }
         if (!m.pro()) return;
         b.set(CaptureRequest.CONTROL_AE_MODE, manual ? CaptureRequest.CONTROL_AE_MODE_OFF : CaptureRequest.CONTROL_AE_MODE_ON);
@@ -109,7 +111,7 @@ final class Studio {
         }
         d.show();
         if (w != null) {
-            w.setLayout(-1, Math.min(c.dp(520), (int) (c.getResources().getDisplayMetrics().heightPixels * 0.72)));
+            w.setLayout(-1, Math.min(c.dp(620), (int) (c.getResources().getDisplayMetrics().heightPixels * 0.80)));
         }
     }
 
@@ -120,6 +122,33 @@ final class Studio {
         cap.setLetterSpacing(0.14f);
         cap.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         body.addView(cap, -1, c.dp(34));
+    }
+
+    private void toggle(LinearLayout body, String title, String subtitle, boolean checked, java.util.function.Consumer<Boolean> onChange) {
+        LinearLayout row = c.row();
+        row.setPadding(c.dp(4), c.dp(6), c.dp(4), c.dp(6));
+        LinearLayout texts = new LinearLayout(c);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView t = c.label(title, 15);
+        t.setGravity(Gravity.START);
+        texts.addView(t);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView sub = c.label(subtitle, 12);
+            sub.setGravity(Gravity.START);
+            sub.setTextColor(0xff9e9ea6);
+            texts.addView(sub);
+        }
+        row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch sw = new Switch(c);
+        sw.setChecked(checked);
+        sw.setOnCheckedChangeListener((v, isChecked) -> {
+            onChange.accept(isChecked);
+            c.prefs.save();
+            c.apply();
+            c.refresh();
+        });
+        row.addView(sw);
+        body.addView(row, -1, -2);
     }
 
     private void tile(LinearLayout body, String name, String subtitle, Runnable go) {
@@ -147,7 +176,7 @@ final class Studio {
     void filtersSheet() {
         if (c.busy || c.recording) return;
         Dialog d = new Dialog(c);
-        LinearLayout body = sheet("Filters & Tools", d);
+        LinearLayout body = sheet("Filters & Quick Tools", d);
 
         section(body, "COLOR FILTER");
         LinearLayout chips = c.row();
@@ -166,34 +195,75 @@ final class Studio {
         }
         body.addView(chips, -1, c.dp(46));
 
-        section(body, "OVERLAYS & AUDIO");
-        Switch grid = new Switch(c);
-        grid.setText("3×3 composition grid");
-        grid.setChecked(c.showGrid);
-        grid.setTextColor(WHITE);
-        grid.setOnCheckedChangeListener((v, on) -> { c.showGrid = on; c.refresh(); });
-        body.addView(grid, -1, c.dp(46));
-
-        Switch hist = new Switch(c);
-        hist.setText("Live luminance histogram");
-        hist.setChecked(c.showHistogram);
-        hist.setTextColor(WHITE);
-        hist.setOnCheckedChangeListener((v, on) -> { c.showHistogram = on; c.refresh(); });
-        body.addView(hist, -1, c.dp(46));
-
+        section(body, "CAPTURE");
+        toggle(body, "HDR (Rich tone)", "Optimize contrast in bright & backlit scenes", c.prefs.hdr, on -> c.prefs.hdr = on);
+        toggle(body, "3×3 grid lines", "Rule-of-thirds viewfinder lines", c.prefs.grid, on -> c.prefs.grid = on);
+        toggle(body, "Live histogram", "Luminance distribution overlay", c.prefs.histogram, on -> c.prefs.histogram = on);
+        toggle(body, "Floating Shutter button", "Extra movable shutter button on screen", c.prefs.floatingShutter, on -> c.prefs.floatingShutter = on);
         if (c.mode.sound()) {
-            Switch micSw = new Switch(c);
-            micSw.setText("Record audio (Microphone)");
-            micSw.setChecked(c.mic);
-            micSw.setTextColor(WHITE);
-            micSw.setOnCheckedChangeListener((v, on) -> { d.dismiss(); c.toggleAudio(); });
-            body.addView(micSw, -1, c.dp(46));
+            toggle(body, "Record audio (Microphone)", "Capture sound in video modes", c.mic, on -> {
+                d.dismiss();
+                c.toggleAudio();
+            });
         }
 
         section(body, "MORE");
+        tile(body, "Camera settings", "Watermark, RAW copies, stabilization, volume keys, selfies", () -> {
+            d.dismiss();
+            settingsSheet();
+        });
         tile(body, "Open mode grid", "Pro, Panorama, Night, Food, Slow Motion, Expert RAW", () -> {
             d.dismiss();
             c.toggleMore(true);
+        });
+        show(d);
+    }
+
+    void settingsSheet() {
+        if (c.busy || c.recording) return;
+        Dialog d = new Dialog(c);
+        LinearLayout body = sheet("Camera settings", d);
+
+        section(body, "PICTURES");
+        toggle(body, "Save selfies as previewed", "Save front camera photos without flipping", c.prefs.mirrorSelfie, on -> c.prefs.mirrorSelfie = on);
+        toggle(body, "Watermark", "Add Galaxy Note20 Ultra & timestamp to photos", c.prefs.watermark, on -> c.prefs.watermark = on);
+        toggle(body, "RAW copies (DNG)", "Save JPEG and DNG RAW in Pro mode (rear lenses)", c.prefs.rawCopies, on -> {
+            c.prefs.rawCopies = on;
+            if (c.mode == Mode.PRO) {
+                d.dismiss();
+                c.reopen();
+            }
+        });
+        toggle(body, "Auto HDR", "Expand highlight and shadow detail automatically", c.prefs.hdr, on -> c.prefs.hdr = on);
+
+        section(body, "VIDEOS");
+        toggle(body, "Video stabilization", "Use optical (OIS) and electronic stabilization", c.prefs.stabilization, on -> c.prefs.stabilization = on);
+        toggle(body, "High efficiency videos (HEVC)", "Save smaller 4K and FHD videos using H.265", c.prefs.hevc, on -> c.prefs.hevc = on);
+
+        section(body, "COMPOSITION & FEEDBACK");
+        toggle(body, "Face detection", "Show focus frames on faces and improve portraits", c.prefs.faceDetect, on -> c.prefs.faceDetect = on);
+        toggle(body, "Grid lines", "Show 3×3 composition grid", c.prefs.grid, on -> c.prefs.grid = on);
+        toggle(body, "Stability level indicator", "Show horizon & flat-lay alignment guide", c.prefs.level, on -> c.prefs.level = on);
+        toggle(body, "Live histogram", "Show brightness histogram in viewfinder", c.prefs.histogram, on -> c.prefs.histogram = on);
+        toggle(body, "Shutter sound", "Play click and video start/stop cues", c.prefs.shutterSound, on -> c.prefs.shutterSound = on);
+        toggle(body, "Vibration feedback", "Tactile pulse on shutter, level snap, and zoom", c.prefs.haptics, on -> c.prefs.haptics = on);
+
+        section(body, "SHOOTING METHODS");
+        toggle(body, "Floating Shutter button", "Drag an extra shutter anywhere on screen", c.prefs.floatingShutter, on -> c.prefs.floatingShutter = on);
+        tile(body, "Press Volume keys to: " + Prefs.VOLUME_LABELS[c.prefs.volumeAction], "Tap to cycle Take picture / Zoom / System volume", () -> {
+            c.prefs.volumeAction = (c.prefs.volumeAction + 1) % Prefs.VOLUME_LABELS.length;
+            c.prefs.save();
+            d.dismiss();
+            settingsSheet();
+        });
+
+        section(body, "RESET");
+        tile(body, "Reset settings", "Restore default Camera preferences", () -> {
+            c.prefs.resetAll();
+            filter = 0;
+            reset();
+            d.dismiss();
+            c.reopen();
         });
         show(d);
     }
